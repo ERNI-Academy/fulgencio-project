@@ -32,6 +32,7 @@ env:
   TF_VAR_firebase_database_url: ${{ secrets.FIREBASE_DATABASE_URL }}
   TF_VAR_firebase_service_account_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
   TF_VAR_database_url: ${{ secrets.DATABASE_URL }}
+  TF_VAR_robot_api_key: ${{ secrets.ROBOT_API_KEY }}
   TF_VAR_backend_image_tag: ${{ github.sha }}
   TF_VAR_frontend_image_tag: ${{ github.sha }}
 
@@ -53,7 +54,7 @@ jobs:
         shell: bash
         run: |
           required=(AZURE_CREDENTIALS_JSON TF_VAR_litellm_image_api_base TF_VAR_litellm_image_api_key
-            TF_VAR_firebase_database_url TF_VAR_firebase_service_account_json TF_VAR_database_url
+            TF_VAR_firebase_database_url TF_VAR_firebase_service_account_json TF_VAR_database_url TF_VAR_robot_api_key
             FIREBASE_API_KEY FIREBASE_AUTH_DOMAIN FIREBASE_PROJECT_ID FIREBASE_APP_ID)
           missing=()
           for name in "${required[@]}"; do

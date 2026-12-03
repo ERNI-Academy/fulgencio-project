@@ -37,6 +37,23 @@ class PhotoApiTests(unittest.TestCase):
         # No lifespan: every test dependency is simulated, never cloud services.
         self.client = TestClient(main.app)
 
+    def test_robot_user_api_requires_key_and_validates_id(self):
+        with patch.object(main, "ROBOT_API_KEY", "shared-secret"), patch.object(database, "get_user", return_value={"id": 5, "full_name": "User", "caricature": "abc"}) as lookup:
+            self.assertEqual(self.client.get("/robot/users/5").status_code, 401)
+            self.assertEqual(self.client.get("/robot/users/5", headers={"Authorization": "Bearer wrong"}).status_code, 401)
+            self.assertEqual(self.client.get("/robot/users/0", headers={"Authorization": "Bearer shared-secret"}).status_code, 400)
+            result = self.client.get("/robot/users/5", headers={"Authorization": "Bearer shared-secret"})
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.json()["caricature"], "abc")
+            self.assertEqual(result.headers["cache-control"], "no-store")
+            lookup.assert_called_once_with(5)
+
+    def test_robot_user_missing_and_unconfigured_key(self):
+        with patch.object(main, "ROBOT_API_KEY", ""):
+            self.assertEqual(self.client.get("/robot/access-check").status_code, 503)
+        with patch.object(main, "ROBOT_API_KEY", "secret"), patch.object(database, "get_user", return_value=None):
+            self.assertEqual(self.client.get("/robot/users/99", headers={"Authorization": "Bearer secret"}).status_code, 404)
+
     def test_registration_preserves_bigint_as_string(self):
         with patch.object(
             database, "insert_user_postgres", return_value=9007199254740993

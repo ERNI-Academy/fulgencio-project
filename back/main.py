@@ -2,9 +2,10 @@
 
 import asyncio
 import logging
+import secrets
 from contextlib import asynccontextmanager
 from uuid import UUID
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Header, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 import database
@@ -12,7 +13,7 @@ import images
 import photo_service
 import robot_service
 from robot_protocol import RobotBusyError
-from settings import CORS_ORIGINS, CORS_ORIGIN_REGEX
+from settings import CORS_ORIGINS, CORS_ORIGIN_REGEX, ROBOT_API_KEY
 
 logger = logging.getLogger(__name__)
 
@@ -114,5 +115,33 @@ async def submit_number(payload: NumericUserRequest) -> dict:
             payload.user_id,
             str(payload.request_id) if payload.request_id else None,
         )
+    except Exception as error:
+        raise service_error(error) from error
+
+
+def require_robot_key(authorization: str | None = Header(default=None)) -> None:
+    if not ROBOT_API_KEY:
+        raise HTTPException(503, "API del robot no configurada")
+    expected = "Bearer " + ROBOT_API_KEY
+    if not authorization or not secrets.compare_digest(authorization.encode(), expected.encode()):
+        raise HTTPException(401, "Acceso denegado", headers={"WWW-Authenticate": "Bearer"})
+
+
+@app.get("/robot/access-check", dependencies=[Depends(require_robot_key)])
+async def robot_access_check(response: Response) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    return {"ok": True}
+
+
+@app.get("/robot/users/{user_id}", dependencies=[Depends(require_robot_key)])
+async def robot_user(user_id: str, response: Response) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        from robot_protocol import numeric_user_id, firebase_value
+        numeric_id = numeric_user_id(user_id)
+        user = await asyncio.to_thread(database.get_user, numeric_id)
+        if user is None:
+            raise LookupError("Usuario no encontrado")
+        return {key: firebase_value(value) for key, value in user.items()}
     except Exception as error:
         raise service_error(error) from error

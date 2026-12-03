@@ -182,3 +182,13 @@ variable "frontend_image_tag" {
   default     = "latest"
 }
 
+
+variable "robot_api_key" {
+  description = "Clave compartida con la Raspberry para la API del robot"
+  type        = string
+  sensitive   = true
+  validation {
+    condition     = length(trimspace(var.robot_api_key)) >= 32
+    error_message = "robot_api_key debe tener al menos 32 caracteres."
+  }
+}

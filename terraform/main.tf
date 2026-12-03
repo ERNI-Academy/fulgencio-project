@@ -159,6 +159,11 @@ resource "azurerm_container_app" "backend" {
       }
 
       env {
+        name        = "ROBOT_API_KEY"
+        secret_name = "robot-api-key"
+      }
+
+      env {
         name        = "DATABASE_URL"
         secret_name = "postgres-database-url"
       }
@@ -238,6 +243,11 @@ resource "azurerm_container_app" "backend" {
   secret {
     name  = "firebase-service-account-json"
     value = var.firebase_service_account_json
+  }
+
+  secret {
+    name  = "robot-api-key"
+    value = var.robot_api_key
   }
 
   secret {

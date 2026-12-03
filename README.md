@@ -82,3 +82,6 @@ además de STOP en la Raspberry.
 Las pruebas simulan PostgreSQL, Firebase y el modelo. El contrato de
 `back/robot_protocol.py` debe permanecer idéntico al de
 `FulgencioApp/include/RobotProtocol.py` en el repositorio del robot.
+
+
+La Raspberry consulta `GET /robot/users/{id}` por HTTPS con `Authorization: Bearer <ROBOT_API_KEY>`. Configura una clave aleatoria de al menos 32 caracteres en el secret de GitHub `ROBOT_API_KEY` y la misma clave en `azure.env` de la Raspberry; el backend conserva `DATABASE_URL`. El endpoint devuelve 401 sin clave válida y 404 para IDs inexistentes. `GET /robot/access-check` comprueba la autenticación. No publiques esta clave en el frontend.
