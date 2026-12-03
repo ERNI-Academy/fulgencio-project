@@ -1,178 +1,84 @@
-# GPT Realtime Voice Conversation Project
+# Fulgencio · foto y dibujo
 
-This project enables real-time voice conversations with the GPT Realtime model deployed on Microsoft Foundry, featuring user authentication via Firebase Realtime Database and PostgreSQL storage for users and caricatures.
+La web registra datos, obtiene una foto de cámara o galería, genera una caricatura
+con `gpt-image-2` y la guarda en la tabla PostgreSQL `users`. El ID se muestra
+solamente después del commit. «Draw now!» publica una orden que consume la
+Raspberry con `poc-ai-robot-backend`.
 
-## Project Structure
+## Configuración
 
-```
-fulgencio-project/
-├── back/          # Backend in Python with FastAPI
-├── front/         # Frontend in Next.js with authentication
-└── terraform/     # Infrastructure as Code
-```
+Copia `back/.env.example` a `back/.env`. Configura `DATABASE_URL` con la base
+PostgreSQL existente y `sslmode=require`. La Raspberry utiliza esa misma URL.
+El backend mantiene la tabla existente y el índice único de `request_id`.
 
-## Prerequisites
+Configura `LITELLM_IMAGE_API_BASE`, `LITELLM_IMAGE_API_KEY` y
+`LITELLM_IMAGE_MODEL=gpt-image-2` para el gateway externo de imágenes.
+La petición es `POST /v1/images/edits` y utiliza una foto como referencia.
 
-- Python 3.8 or higher
-- Node.js 18 or higher
-- Microsoft Foundry credentials (endpoint and API key)
-- Firebase Realtime Database (for authentication)
+Configura `FIREBASE_DATABASE_URL` y una credencial Admin mediante
+`FIREBASE_SERVICE_ACCOUNT_JSON` o `FIREBASE_SERVICE_ACCOUNT_FILE`.
+En `front/.env.local`, usa las variables de `front/.env.local.example`.
+`NEXT_PUBLIC_FIREBASE_DATABASE_URL` debe apuntar al mismo Firebase que el
+backend y la Raspberry. Autoriza la lectura de `status` para los clientes web
+y conserva los permisos operativos necesarios para `/refill`.
 
-## Features
+Nunca incluyas `DATABASE_URL` ni claves privadas en variables `NEXT_PUBLIC_*`.
 
-- ✅ Real-time voice conversation
-- ✅ Conversation transcription
-- ✅ Connection status indicator
-- ✅ User authentication with Firebase
-- ✅ Session persistence with localStorage
-- ✅ Error handling
-- ✅ Modern and responsive interface
+## Ejecución y despliegue
 
-## Backend Setup
+Backend: `cd back && pip install -r requirements.txt` y
+`uvicorn main:app --host 0.0.0.0 --port 8000 --reload`.
+Frontend: `cd front && npm ci && npm run dev`.
 
-1. Navigate to the `back` folder:
-```bash
-cd back
-```
+Docker Compose: configura también las variables públicas del frontend en el
+entorno de construcción o `.env` de la raíz y ejecuta `docker compose up --build`.
+`NEXT_PUBLIC_API_URL` debe ser accesible desde el navegador del usuario,
+por ejemplo `http://IP_DEL_SERVIDOR:8000` para móviles de la misma red.
+En Azure, si se omite, el frontend deduce el hostname hermano del backend.
 
-2. Create a virtual environment:
-```bash
-python -m venv .venv
-```
+GitHub Actions usa los secrets `DATABASE_URL`, `LITELLM_IMAGE_API_BASE`,
+`LITELLM_IMAGE_API_KEY`, `FIREBASE_DATABASE_URL`, `FIREBASE_SERVICE_ACCOUNT_JSON`,
+`FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID`
+y `AZURE_CREDENTIALS`. También requiere la configuración existente de ACR y
+Terraform. Se han retirado los requisitos de agentes, modelos y proxy de voz.
 
-3. Activate the virtual environment:
-- Windows: `.venv\Scripts\activate`
-- Linux/Mac: `source .venv/bin/activate`
+## Páginas y API
 
-4. Install dependencies:
-```bash
-pip install -r requirements.txt
-```
+- `/` redirige a `/photo`.
+- `/photo/form`, `/photo/capture`, `/photo/code` conservan el registro, la foto y el ID.
+- `/refill` restablece `status=idle` y borra `robot_action` atómicamente.
+- `POST /photo/register` devuelve `orderNumber` como texto y admite `requestId` idempotente.
+- `POST /photo/generate-caricature` guarda la caricatura antes de devolver el ID.
+  Los reintentos conservan el ID y reutilizan una caricatura ya guardada.
+- `POST /robot/submit-number` recibe `user_id` y un `request_id` UUID opcional.
+  Devuelve `ok`, `userId`, `requestId` y `status`; no devuelve la imagen.
+- `GET /health` permite comprobar el proceso y la configuración de imágenes.
 
-5. Configure environment variables:
-- Create a `.env` file in the `back` folder with the following content:
-```
-MODEL_NAME=gpt-realtime-1.5
-LITELLM_IMAGE_API_BASE=https://your-litellm-gateway.example.com
-LITELLM_IMAGE_API_KEY=sk-your-image-virtual-key
-LITELLM_IMAGE_MODEL=gpt-image-2
-LITELLM_MASTER_KEY=sk-your-internal-proxy-key
-```
+## Coordinación Firebase
 
-6. Run the server:
-```bash
-python main.py
-```
+`status` usa `idle`, `thinking`, `drawing`, `error` y `offline`; la web también
+interpreta el estado heredado `painting` como ocupado. El botón se suscribe a
+`status` y `.info/connected` y solo permite enviar cuando el robot está libre.
 
-Or with uvicorn directly:
-```bash
-uvicorn main:app --host 0.0.0.0 --port 8000 --reload
-```
+Una transacción en la raíz verifica `idle` y publica `thinking`, `current_user`
+y `robot_action` conjuntamente. La orden contiene `type=draw_caricature`,
+`userId`, `fullName`, `caricatureImage`, `timestamp` y `actionId` UUID.
+`robot_requests/{actionId}` conserva recibos mínimos (ID y fecha, sin foto)
+para evitar duplicados por reintentos, incluso después de usar `/refill`.
+Estos recibos no constituyen una cola. El robot consume cada orden una vez.
 
-The server will be available at `http://localhost:8000`
+Si dos emisores compiten, solo uno reserva el robot; el otro recibe HTTP 409.
+Una solicitud nueva después de volver a `idle` permite repetir el dibujo.
+`/refill` es una herramienta manual: no detiene físicamente el brazo. El robot
+rechaza órdenes mientras su ejecución local siga ocupada y el operador dispone
+además de STOP en la Raspberry.
 
-## Frontend Setup
+## Validación
 
-1. Navigate to the `front` folder:
-```bash
-cd front
-```
+`python -m unittest discover -s back/tests -v`
 
-2. Install dependencies:
-```bash
-npm install
-```
+`cd front && npm test && npm run lint && npm run build`
 
-3. Configure Firebase:
-- The Firebase configuration is already set up in `firebaseConfig.ts`
-- Ensure your Firebase Realtime Database has a `credentials` node with:
-  ```json
-  {
-    "credentials": {
-      "user": "your-username",
-      "pass": "your-password"
-    }
-  }
-  ```
-
-4. Run the development server:
-```bash
-npm run dev
-```
-
-The application will be available at `http://localhost:3000`
-
-## Usage
-
-1. Make sure both servers are running (backend on port 8000 and frontend on port 3000).
-
-2. Open your browser and go to `http://localhost:3000`.
-
-3. You will be redirected to the login page (`/login`) if not authenticated.
-
-4. Enter your credentials (stored in Firebase Realtime Database under the `credentials` node).
-
-5. After successful login, you'll be redirected to the main page.
-
-6. Click the "Start Conversation" button to begin.
-
-7. Allow microphone access when the browser requests it.
-
-8. Speak with the AI. You'll see the conversation transcription in real-time.
-
-9. Click "Stop Conversation" to end the session.
-
-## Authentication System
-
-The application includes a complete authentication system:
-
-- **Login Page**: Located at `/login`, validates credentials against Firebase Realtime Database
-- **Session Persistence**: Credentials are saved in localStorage, so you don't need to log in every time you open the browser
-- **Protected Routes**: The main page automatically redirects to login if not authenticated
-- **Auto-redirect**: If already authenticated, the login page redirects to the main page
-
-### Authentication Flow
-
-1. User enters username and password on the login page
-2. Credentials are verified against Firebase Realtime Database (`credentials` node)
-3. On success, authentication state and credentials are saved to localStorage
-4. User is redirected to the main application
-5. On subsequent visits, authentication is automatically restored from localStorage
-
-## Troubleshooting
-
-### Error: "Azure OpenAI is not configured"
-- Verify that the `.env` file exists in the `back` folder and contains the correct credentials.
-
-### Error: "Error accessing microphone"
-- Make sure you've granted the browser permission to access the microphone.
-- Verify that no other applications are using the microphone.
-
-### Error: "WebSocket connection error"
-- Verify that the backend is running on port 8000.
-- Verify that Microsoft Foundry credentials are correct.
-- Check the browser console for more error details.
-
-### Error: "User or password incorrect"
-- Verify that the `credentials` node exists in Firebase Realtime Database.
-- Check that the username and password match the values in Firebase.
-
-### Authentication not persisting
-- Check browser localStorage permissions
-- Verify that cookies/localStorage are enabled in your browser
-
-## Technical Details
-
-- Realtime uses LiteLLM Proxy with `gpt-realtime-1.5`.
-- Image edits use LiteLLM's OpenAI-compatible Images API with the `gpt-image-2` model alias.
-- Audio is processed in PCM16 format at 24kHz.
-- Transcription is performed using Whisper-1.
-- Authentication credentials are stored in Firebase Realtime Database.
-- Session persistence is managed via localStorage using a custom `useAuth` hook.
-
-## Project Architecture
-
-- **Backend**: FastAPI with WebSocket support for real-time communication
-- **Frontend**: Next.js 16 with React 19, TypeScript, and Tailwind CSS
-- **Database**: Firebase Realtime Database for authentication
-- **State Management**: Custom React hooks for authentication and Firebase operations
+Las pruebas simulan PostgreSQL, Firebase y el modelo. El contrato de
+`back/robot_protocol.py` debe permanecer idéntico al de
+`FulgencioApp/include/RobotProtocol.py` en el repositorio del robot.

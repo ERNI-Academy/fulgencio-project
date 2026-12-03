@@ -24,14 +24,6 @@ env:
   TFSTATE_CONTAINER: tfstate
   TFSTATE_KEY: fulgencio.terraform.tfstate
 
-  TF_VAR_azure_openai_endpoint: ${{ secrets.AZURE_OPENAI_ENDPOINT }}
-  TF_VAR_azure_openai_api_key: ${{ secrets.AZURE_OPENAI_API_KEY }}
-  TF_VAR_azure_openai_api_version: ${{ secrets.AZURE_OPENAI_API_VERSION }}
-  TF_VAR_model_name: gpt-realtime-1.5
-  TF_VAR_litellm_master_key: ${{ secrets.LITELLM_MASTER_KEY }}
-  TF_VAR_voice_agent_type: ${{ secrets.VOICE_AGENT_TYPE || vars.VOICE_AGENT_TYPE || 'erni_agent' }}
-  TF_VAR_erni_agent_url: ${{ secrets.ERNI_AGENT_URL }}
-  TF_VAR_fulgencio_agent_url: ${{ secrets.FULGENCIO_AGENT_URL }}
 
   TF_VAR_litellm_image_model: gpt-image-2
   TF_VAR_litellm_image_api_base: ${{ secrets.LITELLM_IMAGE_API_BASE }}
@@ -51,8 +43,6 @@ jobs:
       FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
       FIREBASE_AUTH_DOMAIN: ${{ secrets.FIREBASE_AUTH_DOMAIN }}
       FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
-      FIREBASE_STORAGE_BUCKET: ${{ secrets.FIREBASE_STORAGE_BUCKET }}
-      FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID }}
       FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
 
     steps:
@@ -62,49 +52,15 @@ jobs:
       - name: Validate required secrets
         shell: bash
         run: |
-          required=(
-            AZURE_CREDENTIALS_JSON
-            TF_VAR_azure_openai_endpoint
-            TF_VAR_azure_openai_api_key
-            TF_VAR_azure_openai_api_version
-            TF_VAR_litellm_master_key
-            TF_VAR_litellm_image_api_base
-            TF_VAR_litellm_image_api_key
-            TF_VAR_firebase_database_url
-            TF_VAR_firebase_service_account_json
-            TF_VAR_database_url
-            FIREBASE_API_KEY
-            FIREBASE_AUTH_DOMAIN
-            FIREBASE_PROJECT_ID
-            FIREBASE_STORAGE_BUCKET
-            FIREBASE_MESSAGING_SENDER_ID
-            FIREBASE_APP_ID
-          )
-
+          required=(AZURE_CREDENTIALS_JSON TF_VAR_litellm_image_api_base TF_VAR_litellm_image_api_key
+            TF_VAR_firebase_database_url TF_VAR_firebase_service_account_json TF_VAR_database_url
+            FIREBASE_API_KEY FIREBASE_AUTH_DOMAIN FIREBASE_PROJECT_ID FIREBASE_APP_ID)
           missing=()
           for name in "${required[@]}"; do
-            if [ -z "${!name:-}" ]; then
-              missing+=("$name")
-            fi
+            if [ -z "${!name:-}" ]; then missing+=("$name"); fi
           done
-
-          if [ "$TF_VAR_voice_agent_type" = "erni_agent" ] && [ -z "$TF_VAR_erni_agent_url" ]; then
-            missing+=("TF_VAR_erni_agent_url")
-          fi
-
-          if [ "$TF_VAR_voice_agent_type" = "fulgencio_agent" ] && [ -z "$TF_VAR_fulgencio_agent_url" ]; then
-            missing+=("TF_VAR_fulgencio_agent_url")
-          fi
-
-          if [ "${TF_VAR_litellm_master_key#sk-}" = "$TF_VAR_litellm_master_key" ] ||
-             [ "${#TF_VAR_litellm_master_key}" -lt 16 ]; then
-            echo "LITELLM_MASTER_KEY debe empezar por sk- y tener al menos 16 caracteres."
-            exit 1
-          fi
-
           if [ "${#missing[@]}" -gt 0 ]; then
-            echo "Faltan secrets requeridos:"
-            printf ' - %s\n' "${missing[@]}"
+            printf 'Faltan secrets requeridos: %s\n' "${missing[@]}"
             exit 1
           fi
 
@@ -304,10 +260,7 @@ jobs:
             NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=${{ secrets.FIREBASE_AUTH_DOMAIN }}
             NEXT_PUBLIC_FIREBASE_DATABASE_URL=${{ secrets.FIREBASE_DATABASE_URL }}
             NEXT_PUBLIC_FIREBASE_PROJECT_ID=${{ secrets.FIREBASE_PROJECT_ID }}
-            NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=${{ secrets.FIREBASE_STORAGE_BUCKET }}
-            NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=${{ secrets.FIREBASE_MESSAGING_SENDER_ID }}
             NEXT_PUBLIC_FIREBASE_APP_ID=${{ secrets.FIREBASE_APP_ID }}
-            NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=${{ secrets.FIREBASE_MEASUREMENT_ID }}
 
   deploy:
     needs: build-and-push

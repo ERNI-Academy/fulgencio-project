@@ -81,75 +81,10 @@ variable "frontend_memory" {
   default     = "1.0Gi"
 }
 
-# Azure OpenAI variables
-variable "azure_openai_endpoint" {
-  description = "Endpoint de Azure OpenAI"
-  type        = string
-  sensitive   = true
-
-  validation {
-    condition     = can(regex("^https://", var.azure_openai_endpoint))
-    error_message = "azure_openai_endpoint debe ser una URL HTTPS."
-  }
-}
-
-variable "azure_openai_api_key" {
-  description = "API Key de Azure OpenAI"
-  type        = string
-  sensitive   = true
-
-  validation {
-    condition     = length(trimspace(var.azure_openai_api_key)) > 0
-    error_message = "azure_openai_api_key no puede estar vacía."
-  }
-}
-
-variable "azure_openai_api_version" {
-  description = "Versión de la API de Azure OpenAI"
-  type        = string
-  default     = "2024-10-01-preview"
-}
-
-variable "model_name" {
-  description = "Nombre del modelo de Azure OpenAI"
-  type        = string
-  default     = "gpt-realtime-1.5"
-}
-
-variable "litellm_master_key" {
-  description = "Clave interna del LiteLLM Proxy"
-  type        = string
-  sensitive   = true
-
-  validation {
-    condition     = startswith(var.litellm_master_key, "sk-") && length(var.litellm_master_key) >= 16
-    error_message = "litellm_master_key debe empezar por sk- y tener al menos 16 caracteres."
-  }
-}
-
 variable "cors_origins" {
   description = "Orígenes permitidos para CORS"
   type        = string
   default     = "https://fulgencio-frontend.*.azurecontainerapps.io"
-}
-
-# Voice agent (erni_agent | fulgencio_agent | azure_agent)
-variable "voice_agent_type" {
-  description = "Tipo de agente de voz: erni_agent, fulgencio_agent o azure_agent"
-  type        = string
-  default     = "erni_agent"
-
-  validation {
-    condition     = contains(["erni_agent", "fulgencio_agent", "azure_agent"], var.voice_agent_type)
-    error_message = "voice_agent_type debe ser erni_agent, fulgencio_agent o azure_agent."
-  }
-}
-
-variable "erni_agent_url" {
-  description = "URL del WebSocket de Erni Agent (incluye credenciales)"
-  type        = string
-  default     = ""
-  sensitive   = true
 }
 
 # Imagen / caricaturas (LiteLLM image alias)
@@ -157,13 +92,6 @@ variable "litellm_image_model" {
   description = "Nombre del modelo de imagen configurado en LiteLLM"
   type        = string
   default     = "gpt-image-2"
-}
-
-variable "fulgencio_agent_url" {
-  description = "URL del WebSocket de Fulgencio Agent (incluye credenciales Basic Auth)"
-  type        = string
-  default     = ""
-  sensitive   = true
 }
 
 variable "litellm_image_api_base" {

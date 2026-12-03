@@ -137,3 +137,7 @@ dist
 # Vite logs files
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Public configuration template, contains placeholders only.
+!front/.env.local.example
+!.env.local.example

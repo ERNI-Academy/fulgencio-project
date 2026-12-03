@@ -268,3 +268,7 @@ caricatures/
 secrets/
 .secrets
 
+
+# Public configuration template, contains placeholders only.
+!front/.env.local.example
+!.env.local.example

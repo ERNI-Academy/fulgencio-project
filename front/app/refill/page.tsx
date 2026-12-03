@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ref, set } from "firebase/database";
-import { database } from "../../firebaseConfig";
+import { ref, update } from "firebase/database";
+import { getFirebaseDatabase } from "../../firebaseConfig";
 
 export default function RefillPage() {
   const [isLoading, setIsLoading] = useState(false);
@@ -13,8 +13,7 @@ export default function RefillPage() {
     setMessage(null);
 
     try {
-      await set(ref(database, "status"), "idle");
-      await set(ref(database, "robot_action"), null);
+      await update(ref(getFirebaseDatabase()), {status: "idle", robot_action: null});
       setMessage("Status y robot_action actualizado a idle.");
     } catch (error) {
       console.error("Error actualizando status:", error);

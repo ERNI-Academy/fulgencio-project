@@ -124,64 +124,8 @@ resource "azurerm_container_app" "backend" {
       memory = var.backend_memory
 
       env {
-        name  = "AZURE_OPENAI_ENDPOINT"
-        value = var.azure_openai_endpoint
-      }
-
-      env {
-        name        = "AZURE_OPENAI_API_KEY"
-        secret_name = "azure-openai-api-key"
-      }
-
-      env {
-        name  = "AZURE_OPENAI_API_VERSION"
-        value = var.azure_openai_api_version
-      }
-
-      env {
-        name  = "MODEL_NAME"
-        value = var.model_name
-      }
-
-      env {
-        name  = "LITELLM_PROXY_HTTP_URL"
-        value = "http://localhost:4000"
-      }
-
-      env {
-        name  = "LITELLM_PROXY_WS_URL"
-        value = "ws://localhost:4000"
-      }
-
-      env {
-        name        = "LITELLM_PROXY_API_KEY"
-        secret_name = "litellm-master-key"
-      }
-
-      env {
         name  = "CORS_ORIGINS"
         value = var.cors_origins
-      }
-
-      env {
-        name  = "VOICE_AGENT_TYPE"
-        value = var.voice_agent_type
-      }
-
-      dynamic "env" {
-        for_each = var.voice_agent_type == "erni_agent" ? toset(["enabled"]) : toset([])
-        content {
-          name        = "ERNI_AGENT_URL"
-          secret_name = "erni-agent-url"
-        }
-      }
-
-      dynamic "env" {
-        for_each = var.voice_agent_type == "fulgencio_agent" ? toset(["enabled"]) : toset([])
-        content {
-          name        = "FULGENCIO_AGENT_URL"
-          secret_name = "fulgencio-agent-url"
-        }
       }
 
       env {
@@ -268,71 +212,6 @@ resource "azurerm_container_app" "backend" {
       }
     }
 
-    container {
-      name    = "litellm"
-      image   = "${azurerm_container_registry.main.login_server}/backend:${var.backend_image_tag}"
-      command = ["python", "/app/run_litellm_proxy.py"]
-      cpu     = 0.5
-      memory  = "1.0Gi"
-
-      env {
-        name  = "AZURE_OPENAI_ENDPOINT"
-        value = var.azure_openai_endpoint
-      }
-
-      env {
-        name        = "AZURE_OPENAI_API_KEY"
-        secret_name = "azure-openai-api-key"
-      }
-
-      env {
-        name  = "AZURE_OPENAI_API_VERSION"
-        value = var.azure_openai_api_version
-      }
-
-      env {
-        name        = "LITELLM_MASTER_KEY"
-        secret_name = "litellm-master-key"
-      }
-
-      env {
-        name  = "LITELLM_HOST"
-        value = "0.0.0.0"
-      }
-
-      env {
-        name  = "LITELLM_PORT"
-        value = "4000"
-      }
-
-      startup_probe {
-        transport               = "HTTP"
-        port                    = 4000
-        path                    = "/health/liveliness"
-        interval_seconds        = 5
-        timeout                 = 3
-        failure_count_threshold = 30
-      }
-
-      readiness_probe {
-        transport               = "HTTP"
-        port                    = 4000
-        path                    = "/health/liveliness"
-        interval_seconds        = 10
-        timeout                 = 3
-        failure_count_threshold = 6
-      }
-
-      liveness_probe {
-        transport               = "HTTP"
-        port                    = 4000
-        path                    = "/health/liveliness"
-        initial_delay           = 30
-        interval_seconds        = 20
-        timeout                 = 3
-        failure_count_threshold = 3
-      }
-    }
   }
 
   registry {
@@ -352,34 +231,8 @@ resource "azurerm_container_app" "backend" {
   }
 
   secret {
-    name  = "azure-openai-api-key"
-    value = var.azure_openai_api_key
-  }
-
-  secret {
     name  = "litellm-image-api-key"
     value = var.litellm_image_api_key
-  }
-
-  secret {
-    name  = "litellm-master-key"
-    value = var.litellm_master_key
-  }
-
-  dynamic "secret" {
-    for_each = var.voice_agent_type == "erni_agent" ? toset(["enabled"]) : toset([])
-    content {
-      name  = "erni-agent-url"
-      value = var.erni_agent_url
-    }
-  }
-
-  dynamic "secret" {
-    for_each = var.voice_agent_type == "fulgencio_agent" ? toset(["enabled"]) : toset([])
-    content {
-      name  = "fulgencio-agent-url"
-      value = var.fulgencio_agent_url
-    }
   }
 
   secret {
@@ -437,15 +290,6 @@ resource "azurerm_container_app" "frontend" {
         value = "0.0.0.0"
       }
 
-      env {
-        name  = "NEXT_PUBLIC_WS_URL"
-        value = "wss://${azurerm_container_app.backend.ingress[0].fqdn}/ws"
-      }
-
-      env {
-        name  = "BACKEND_API_URL"
-        value = "https://${azurerm_container_app.backend.ingress[0].fqdn}"
-      }
 
       startup_probe {
         transport               = "HTTP"

@@ -3,7 +3,7 @@
 import { Suspense, useState, useRef, useEffect, ChangeEvent } from "react";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
-import { API_BASE_URL } from "../../constants";
+import { registerPhotoUser, generateCaricature, createRequestId } from "../../services/photoApi";
 import TimedProgressBar from "../../components/TimedProgressBar";
 
 function PhotoCaptureContent() {
@@ -18,6 +18,7 @@ function PhotoCaptureContent() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
+  const sendingRef = useRef(false);
   const streamRef = useRef<MediaStream | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   const [isPhotoFromGallery, setIsPhotoFromGallery] = useState(false);
@@ -144,104 +145,33 @@ function PhotoCaptureContent() {
   };
 
   const handleSend = async () => {
-    if (!photo || !email) return;
-
+    if (!photo || !email || sendingRef.current) return;
+    sendingRef.current = true;
     setSubmitError("");
     setIsLoading(true);
-    setLoadingMessage("Saving data...");
-
+    const key = `photo:registration:${searchParams.toString()}`;
     try {
-      const requestId =
-        globalThis.crypto?.randomUUID?.() ??
-        `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      let registerErrorMessage = "";
-      let orderNumber = "";
-      for (let attempt = 1; attempt <= 5; attempt += 1) {
-        const registerRes = await fetch(`${API_BASE_URL}/photo/register`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            fullName,
-            email,
-            realName: realNameParam || undefined,
-            workName: workNameParam || undefined,
-            requestId,
-          }),
-        });
-
-        if (registerRes.ok) {
-          const data = (await registerRes.json()) as { orderNumber?: string };
-          orderNumber = data.orderNumber || "";
-          break;
-        }
-
-        const errData = await registerRes.json().catch(() => ({}));
-        registerErrorMessage = String(errData.detail || `HTTP ${registerRes.status}`);
-        const isTransientDbError =
-          registerErrorMessage.includes("HYT00") ||
-          registerErrorMessage.includes("08001") ||
-          registerErrorMessage.includes("08S01") ||
-          registerErrorMessage.includes("40613") ||
-          registerErrorMessage.includes("40197") ||
-          registerErrorMessage.includes("40501") ||
-          registerErrorMessage.toLowerCase().includes("temporalmente no disponible") ||
-          registerErrorMessage.toLowerCase().includes("not currently available") ||
-          registerErrorMessage.toLowerCase().includes("timeout");
-        if (isTransientDbError && attempt < 5) {
-          setLoadingMessage("Connecting to database, retrying...");
-          const delayMs = 800 * 2 ** (attempt - 1);
-          await new Promise((resolve) => setTimeout(resolve, delayMs));
-          setLoadingMessage("Saving data...");
-          continue;
-        }
-        throw new Error(`Error registrando usuario: ${registerErrorMessage}`);
+      const stored = sessionStorage.getItem(key);
+      const registration: {requestId: string; orderNumber?: string} = stored
+        ? JSON.parse(stored) : {requestId: createRequestId()};
+      sessionStorage.setItem(key, JSON.stringify(registration));
+      setLoadingMessage("Saving data...");
+      if (!registration.orderNumber) {
+        registration.orderNumber = await registerPhotoUser({fullName, email,
+          realName: realNameParam || undefined, workName: workNameParam || undefined,
+          requestId: registration.requestId});
+        sessionStorage.setItem(key, JSON.stringify(registration));
       }
-
-      if (!orderNumber) {
-        throw new Error("El backend no devolvió orderNumber");
-      }
-      console.log("User registered, orderNumber:", orderNumber);
-
       setLoadingMessage("Generating caricature...");
-      const response = await fetch(`${API_BASE_URL}/photo/generate-caricature`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          orderNumber,
-          photoBase64: photo,
-        }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        console.error("Error generating caricature:", errorData);
-        throw new Error(
-          `Error generando caricatura: ${errorData.detail || `HTTP ${response.status}`}`
-        );
-      }
-
-      const result = await response.json();
-      console.log("Caricature generated successfully:", result);
-
-      router.replace(`/photo/code?code=${orderNumber}`);
+      await generateCaricature(registration.orderNumber, photo);
+      sessionStorage.removeItem(key);
+      sessionStorage.removeItem("photo:selectedImageDataUrl");
+      router.replace(`/photo/code?code=${encodeURIComponent(registration.orderNumber)}`);
     } catch (error) {
-      console.error("Error in handleSend:", error);
-      const baseMessage =
-        error instanceof Error ? error.message : "Error inesperado enviando la foto";
-      const lower = baseMessage.toLowerCase();
-      const message =
-        lower.includes("failed to fetch")
-          ? "No se pudo conectar con el servidor. Verifica que backend y frontend estén accesibles desde el móvil (misma red) y que CORS esté permitido."
-          :
-        lower.includes("timeout") || lower.includes("not currently available") || lower.includes("temporalmente no disponible")
-          ? "La base de datos está arrancando o tardó en responder. Ya lo intentamos varias veces automáticamente; espera unos segundos e inténtalo de nuevo."
-          : baseMessage;
-      setSubmitError(message);
-      setLoadingMessage("Error");
-      setTimeout(() => {
-        setIsLoading(false);
-        setLoadingMessage("Sending...");
-      }, 2000);
+      setSubmitError(error instanceof Error ? error.message : "Unable to save the caricature.");
+    } finally {
+      sendingRef.current = false;
+      setIsLoading(false);
     }
   };
 
@@ -295,8 +225,11 @@ function PhotoCaptureContent() {
           {/* Camera/Photo Box */}
           <div className="relative w-full aspect-square max-w-sm bg-black rounded-lg overflow-hidden shadow-2xl">
             {photo ? (
-              <img
+              <Image
                 src={photo}
+                fill
+                unoptimized
+                sizes="(max-width: 640px) 100vw, 384px"
                 alt="Captured photo"
                 className={`w-full h-full ${
                   isPhotoFromGallery ? "object-contain" : "object-cover"

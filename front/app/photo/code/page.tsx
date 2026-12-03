@@ -1,109 +1,52 @@
 "use client";
-
-import { Suspense, useEffect } from "react";
+import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Image from "next/image";
-import NextUserIndicator from "../../components/NextUserIndicator";
+import DrawNowButton from "../../components/DrawNowButton";
 
 function PhotoCodeContent() {
-  const searchParams = useSearchParams();
-  const code = searchParams.get("code") || "";
-
-  useEffect(() => {
-    const pushCodeLockState = () => {
-      window.history.pushState({ lockCodePage: true }, "", window.location.href);
-    };
-
-    const handlePopState = () => {
-      // Intenta bloquear el retroceso también en navegadores móviles.
-      window.history.go(1);
-    };
-
-    const handlePageShow = () => {
-      // Re-arma el lock al volver desde bfcache (común en iOS Safari).
-      pushCodeLockState();
-    };
-
-    pushCodeLockState();
-    window.addEventListener("popstate", handlePopState);
-    window.addEventListener("pageshow", handlePageShow);
-
-    return () => {
-      window.removeEventListener("popstate", handlePopState);
-      window.removeEventListener("pageshow", handlePageShow);
-    };
-  }, []);
-
-  const handleFinish = () => {
-    window.location.href = "https://www.linkedin.com/company/erni/";
-  };
-
+  const code = useSearchParams().get("code") || "";
   return (
-    <div 
-      className="min-h-screen w-full flex flex-col"
-      style={{ backgroundColor: "#033778" }}
-    >
-      {/* Header with Logo */}
-      <div className="w-full flex justify-center pt-6 pb-4 px-4">
-        <div className="relative w-full max-w-[200px] sm:max-w-[240px] aspect-[3/1]">
-          <Image
-            src="/erni_logo_white.png"
-            alt="ERNI Logo"
-            fill
-            className="object-contain"
-            priority
-            sizes="(max-width: 640px) 200px, 240px"
-          />
-        </div>
+    <main className="min-h-screen flex flex-col items-center bg-[#033778] px-4 py-8 text-white">
+      <Image
+        src="/erni_logo_white.png"
+        alt="ERNI Logo"
+        width={240}
+        height={80}
+        priority
+        className="object-contain"
+      />
+      <div className="flex-1 w-full max-w-md flex flex-col items-center justify-center gap-8 py-8">
+        <p className="text-center text-xl">
+          Your caricature is ready. Keep your number to draw it again.
+        </p>
+        <p
+          aria-label="Your order number"
+          className="text-center font-bold text-8xl break-all"
+        >
+          {code || "—"}
+        </p>
+        <DrawNowButton key={code} code={code} />
+        <a
+          href="https://www.linkedin.com/company/erni/"
+          className="text-center underline"
+        >
+          Know more about ERNI
+        </a>
       </div>
-      <div className="w-full flex justify-center px-4">
-        <NextUserIndicator className="text-white text-center text-3xl sm:text-5xl font-semibold leading-snug [&>span]:justify-center" />
-      </div>
-      <div className="flex-1 flex flex-col items-center px-4 pb-8 pt-8">
-        <div className="w-full max-w-md flex flex-col items-center space-y-8">
-          <div className="w-full flex justify-center px-2">
-            <span className="text-white text-center text-xl sm:text-2xl font-semibold leading-snug">
-              Remember this number and wait for your turn to have your caricature drawn.
-            </span>
-          </div>
-          <div 
-            className="text-white text-center font-bold"
-            style={{
-              fontSize: "clamp(8rem, 15vw, 8rem)",
-              letterSpacing: "0.1em",
-              lineHeight: "1",
-            }}
-          >
-            {code}
-          </div>
-          <div className="w-full flex justify-center px-2">
-            <span className="text-white text-center text-xl sm:text-2xl font-semibold leading-snug">
-              If you miss your turn, you will need to take another photo to get a new number.
-         
-            </span>
-          </div>{/* Finish Button */}
-          <button
-            onClick={handleFinish}
-            className="w-full max-w-xs py-3 px-6 rounded-lg font-semibold text-base bg-white text-[#033778] hover:bg-gray-100 active:bg-gray-200 transition-colors"
-          >
-            Know more about ERNI
-          </button>
-        </div>
-      </div>
-    </div>
+    </main>
   );
 }
 
 export default function PhotoCodePage() {
   return (
-    <Suspense fallback={
-      <div 
-        className="min-h-screen w-full flex flex-col items-center justify-center"
-        style={{ backgroundColor: "#033778" }}
-      >
-        <p className="text-white">Cargando...</p>
-      </div>
-    }>
+    <Suspense
+      fallback={
+        <main className="min-h-screen bg-[#033778] text-white p-8">
+          Loading…
+        </main>
+      }
+    >
       <PhotoCodeContent />
     </Suspense>
   );

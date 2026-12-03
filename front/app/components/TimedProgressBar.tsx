@@ -14,10 +14,7 @@ export default function TimedProgressBar({
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
-    if (!active) {
-      setProgress(0);
-      return;
-    }
+    if (!active) return;
 
     const start = Date.now();
     const intervalId = window.setInterval(() => {
@@ -37,12 +34,12 @@ export default function TimedProgressBar({
       role="progressbar"
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-valuenow={Math.round(progress)}
+      aria-valuenow={active ? Math.round(progress) : 0}
       aria-label="Generating caricature progress"
     >
       <div
         className="h-full rounded-full bg-white"
-        style={{ width: `${progress}%` }}
+        style={{ width: `${active ? progress : 0}%` }}
       />
     </div>
   );
