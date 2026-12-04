@@ -7,9 +7,10 @@ Raspberry con `poc-ai-robot-backend`.
 
 ## Configuración
 
-Copia `back/.env.example` a `back/.env`. Configura `DATABASE_URL` con la base
-PostgreSQL existente y `sslmode=require`. La Raspberry utiliza esa misma URL.
-El backend mantiene la tabla existente y el índice único de `request_id`.
+Copia `back/.env.example` a `back/.env`. Configura `DATABASE_URL` con una base
+PostgreSQL (en desarrollo, una local). Al arrancar, el backend crea la tabla
+`users` y el índice único de `request_id` si no existen. La Raspberry no accede
+a la base: lee los usuarios por la API (`/robot`).
 
 Configura `LITELLM_IMAGE_API_BASE`, `LITELLM_IMAGE_API_KEY` y
 `LITELLM_IMAGE_MODEL=gpt-image-2` para el gateway externo de imágenes.
@@ -38,12 +39,11 @@ Docker Compose: configura también las variables públicas del frontend en el
 entorno o en el `.env` de la raíz y ejecuta `docker compose up --build`.
 `API_URL` debe ser accesible desde el navegador del usuario,
 por ejemplo `http://IP_DEL_SERVIDOR:8000` para móviles de la misma red.
-Si se omite, el frontend deduce la dirección de la API de la de la página.
+Si se omite, el frontend usa el puerto 8000 del mismo host que la página.
 
-Este repositorio no despliega en Azure: GitHub Actions solo construye las
-imágenes del clúster de ERNI, que las despliega desde el repositorio `infra`
-(`workloads/fulgencio`). `terraform/` describe el despliegue anterior en Azure
-Container Apps.
+Este repositorio no despliega: GitHub Actions solo construye las imágenes del
+clúster de ERNI, que las despliega desde el repositorio `infra`
+(`workloads/fulgencio`).
 
 Imágenes para el clúster de ERNI: `.github/workflows/images.yml` construye y
 analiza (Trivy) `ghcr.io/<propietario>/fulgencio-backend` y `fulgencio-frontend`.
@@ -62,6 +62,11 @@ de Next.js.
   Los reintentos conservan el ID y reutilizan una caricatura ya guardada.
 - `POST /robot/submit-number` recibe `user_id` y un `request_id` UUID opcional.
   Devuelve `ok`, `userId`, `requestId` y `status`; no devuelve la imagen.
+- `GET /robot/users/{id}` y `GET /robot/access-check` son para la Raspberry y piden
+  `Authorization: Bearer <ROBOT_API_KEY>`, una clave aleatoria de al menos 32
+  caracteres. En el clúster está en los secretos de `workloads/fulgencio`, y la
+  misma clave va en `azure.env` de la Raspberry. Sin clave válida devuelven 401;
+  `users/{id}` devuelve 404 para IDs inexistentes. No publiques esta clave en el frontend.
 - `GET /health` permite comprobar el proceso y la configuración de imágenes.
 
 ## Coordinación Firebase
@@ -92,6 +97,3 @@ además de STOP en la Raspberry.
 Las pruebas simulan PostgreSQL, Firebase y el modelo. El contrato de
 `back/robot_protocol.py` debe permanecer idéntico al de
 `FulgencioApp/include/RobotProtocol.py` en el repositorio del robot.
-
-
-La Raspberry consulta `GET /robot/users/{id}` por HTTPS con `Authorization: Bearer <ROBOT_API_KEY>`. Configura una clave aleatoria de al menos 32 caracteres en el secret de GitHub `ROBOT_API_KEY` y la misma clave en `azure.env` de la Raspberry; el backend conserva `DATABASE_URL`. El endpoint devuelve 401 sin clave válida y 404 para IDs inexistentes. `GET /robot/access-check` comprueba la autenticación. No publiques esta clave en el frontend.
