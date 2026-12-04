@@ -17,12 +17,16 @@ La petición es `POST /v1/images/edits` y utiliza una foto como referencia.
 
 Configura `FIREBASE_DATABASE_URL` y una credencial Admin mediante
 `FIREBASE_SERVICE_ACCOUNT_JSON` o `FIREBASE_SERVICE_ACCOUNT_FILE`.
-En `front/.env.local`, usa las variables de `front/.env.local.example`.
-`NEXT_PUBLIC_FIREBASE_DATABASE_URL` debe apuntar al mismo Firebase que el
-backend y la Raspberry. Autoriza la lectura de `status` para los clientes web
-y conserva los permisos operativos necesarios para `/refill`.
+El frontend lee su configuración pública del entorno al ejecutarse, no al
+compilar: `API_URL` (la URL de la API vista desde el navegador) y `FIREBASE_API_KEY`,
+`FIREBASE_AUTH_DOMAIN`, `FIREBASE_DATABASE_URL`, `FIREBASE_PROJECT_ID` y
+`FIREBASE_APP_ID`. El servidor las publica en cada página, así que la misma imagen
+sirve para cualquier despliegue. En desarrollo van en `front/.env.local`.
+`FIREBASE_DATABASE_URL` debe apuntar al mismo Firebase que el backend y la
+Raspberry. Autoriza la lectura de `status` para los clientes web y conserva los
+permisos operativos necesarios para `/refill`.
 
-Nunca incluyas `DATABASE_URL` ni claves privadas en variables `NEXT_PUBLIC_*`.
+Esas variables llegan al navegador: nunca pongas en ellas `DATABASE_URL` ni claves privadas.
 
 ## Ejecución y despliegue
 
@@ -31,24 +35,22 @@ Backend: `cd back && pip install -r requirements.txt` y
 Frontend: `cd front && npm ci && npm run dev`.
 
 Docker Compose: configura también las variables públicas del frontend en el
-entorno de construcción o `.env` de la raíz y ejecuta `docker compose up --build`.
-`NEXT_PUBLIC_API_URL` debe ser accesible desde el navegador del usuario,
+entorno o en el `.env` de la raíz y ejecuta `docker compose up --build`.
+`API_URL` debe ser accesible desde el navegador del usuario,
 por ejemplo `http://IP_DEL_SERVIDOR:8000` para móviles de la misma red.
-En Azure, si se omite, el frontend deduce el hostname hermano del backend.
+Si se omite, el frontend deduce la dirección de la API de la de la página.
 
-GitHub Actions usa los secrets `DATABASE_URL`, `LITELLM_IMAGE_API_BASE`,
-`LITELLM_IMAGE_API_KEY`, `FIREBASE_DATABASE_URL`, `FIREBASE_SERVICE_ACCOUNT_JSON`,
-`FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID`
-y `AZURE_CREDENTIALS`. También requiere la configuración existente de ACR y
-Terraform. Se han retirado los requisitos de agentes, modelos y proxy de voz.
+Este repositorio no despliega en Azure: GitHub Actions solo construye las
+imágenes del clúster de ERNI, que las despliega desde el repositorio `infra`
+(`workloads/fulgencio`). `terraform/` describe el despliegue anterior en Azure
+Container Apps.
 
 Imágenes para el clúster de ERNI: `.github/workflows/images.yml` construye y
 analiza (Trivy) `ghcr.io/<propietario>/fulgencio-backend` y `fulgencio-frontend`.
 En `main` las publica con el SHA del commit como etiqueta; las pull requests
-solo las construyen. El frontend se compila con
-`NEXT_PUBLIC_API_URL=https://fulgencio.apps.ernidev.com/api`, que se puede
-cambiar con la variable de GitHub `CLUSTER_API_URL`. Ambas imágenes se
-ejecutan sin root y el frontend usa la salida `standalone` de Next.js.
+solo las construyen. Las imágenes no llevan configuración: el clúster la da al
+ejecutar. Ambas se ejecutan sin root y el frontend usa la salida `standalone`
+de Next.js.
 
 ## Páginas y API
 
