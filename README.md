@@ -42,6 +42,14 @@ GitHub Actions usa los secrets `DATABASE_URL`, `LITELLM_IMAGE_API_BASE`,
 y `AZURE_CREDENTIALS`. También requiere la configuración existente de ACR y
 Terraform. Se han retirado los requisitos de agentes, modelos y proxy de voz.
 
+Imágenes para el clúster de ERNI: `.github/workflows/images.yml` construye y
+analiza (Trivy) `ghcr.io/<propietario>/fulgencio-backend` y `fulgencio-frontend`.
+En `main` las publica con el SHA del commit como etiqueta; las pull requests
+solo las construyen. El frontend se compila con
+`NEXT_PUBLIC_API_URL=https://fulgencio.apps.ernidev.com/api`, que se puede
+cambiar con la variable de GitHub `CLUSTER_API_URL`. Ambas imágenes se
+ejecutan sin root y el frontend usa la salida `standalone` de Next.js.
+
 ## Páginas y API
 
 - `/` redirige a `/photo`.
