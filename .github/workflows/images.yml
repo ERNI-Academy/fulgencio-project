@@ -3,7 +3,7 @@ name: Imágenes de contenedor
 # Construye y analiza las imágenes del backend y del frontend para el clúster de
 # ERNI. Las pull requests solo construyen y analizan; main también publica en
 # GitHub Container Registry, con el SHA completo del commit como etiqueta.
-# El frontend fija al compilar la URL pública de la API del clúster.
+# Las imágenes no llevan configuración: el despliegue la da al ejecutar.
 on:
   push:
     branches: [main]
@@ -20,7 +20,6 @@ concurrency:
 
 env:
   TRIVY_VERSION: v0.75.0
-  API_URL: ${{ vars.CLUSTER_API_URL || 'https://fulgencio.apps.ernidev.com/api' }}
 
 jobs:
   image:
@@ -51,23 +50,8 @@ jobs:
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/fulgencio-${SERVICE}" >> "$GITHUB_ENV"
 
       - name: Build
-        env:
-          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
-          FIREBASE_AUTH_DOMAIN: ${{ secrets.FIREBASE_AUTH_DOMAIN }}
-          FIREBASE_DATABASE_URL: ${{ secrets.FIREBASE_DATABASE_URL }}
-          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
-          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
         run: |
-          args=()
-          if [ "${CONTEXT}" = "front" ]; then
-            args+=(--build-arg "NEXT_PUBLIC_API_URL=${API_URL}")
-            args+=(--build-arg "NEXT_PUBLIC_FIREBASE_API_KEY=${FIREBASE_API_KEY}")
-            args+=(--build-arg "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=${FIREBASE_AUTH_DOMAIN}")
-            args+=(--build-arg "NEXT_PUBLIC_FIREBASE_DATABASE_URL=${FIREBASE_DATABASE_URL}")
-            args+=(--build-arg "NEXT_PUBLIC_FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID}")
-            args+=(--build-arg "NEXT_PUBLIC_FIREBASE_APP_ID=${FIREBASE_APP_ID}")
-          fi
-          docker build --pull "${args[@]}" \
+          docker build --pull \
             --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
             --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
             --tag "${IMAGE}:${GITHUB_SHA}" \
