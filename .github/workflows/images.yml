@@ -39,12 +39,16 @@ jobs:
             context: front
     env:
       CONTEXT: ${{ matrix.context }}
-      IMAGE: ghcr.io/${{ github.repository_owner }}/fulgencio-${{ matrix.service }}
+      SERVICE: ${{ matrix.service }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # GHCR solo acepta nombres en minúsculas, y el propietario puede tener mayúsculas (ERNI-Academy).
+      - name: Image name
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/fulgencio-${SERVICE}" >> "$GITHUB_ENV"
 
       - name: Build
         env:
