@@ -9,15 +9,11 @@ export class ApiError extends Error {
   }
 }
 
-/** The API's base URL: from the runtime settings, else deduced from the page's address. */
+/** The API's base URL: from the runtime settings, else port 8000 on the page's host (development). */
 export function apiBaseUrl(): string {
   return (
     getRuntimeConfig()?.apiUrl ||
-    (typeof window !== "undefined"
-      ? window.location.protocol === "https:"
-        ? `https://${window.location.hostname.replace("fulgencio-frontend", "fulgencio-backend")}`
-        : `http://${window.location.hostname}:8000`
-      : "http://localhost:8000")
+    `http://${typeof window !== "undefined" ? window.location.hostname : "localhost"}:8000`
   ).replace(/\/$/, "");
 }
 

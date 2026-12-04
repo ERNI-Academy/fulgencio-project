@@ -21,7 +21,7 @@ it("uses the published API URL, without a trailing slash", () => {
   expect(apiBaseUrl()).toBe("/api");
 });
 
-it("deduces the API URL from the page when none is set", () => {
+it("falls back to port 8000 on the page's host when no API URL is set", () => {
   expect(apiBaseUrl()).toBe(`http://${window.location.hostname}:8000`);
 });
 
