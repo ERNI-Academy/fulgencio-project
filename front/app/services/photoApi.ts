@@ -92,6 +92,20 @@ export const submitDrawing = (userId: string, requestId: string) =>
     request_id: requestId,
   });
 
+export async function fetchRobotStatus(): Promise<string | null> {
+  let response: Response;
+  try {
+    response = await fetch(`${apiBaseUrl()}/robot/status`, { cache: "no-store" });
+  } catch {
+    throw new ApiError("Unable to reach the server. Please try again.", 0);
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data || !("status" in data)) {
+    throw new ApiError("Robot status is unavailable.", response.status || 0);
+  }
+  return typeof data.status === "string" ? data.status : null;
+}
+
 export function createRequestId(): string {
   if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
   const bytes = crypto.getRandomValues(new Uint8Array(16));

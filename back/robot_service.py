@@ -46,3 +46,11 @@ def submit_user_number_to_firebase(user_id: str, request_id: str | None = None) 
         user, action_id=request_id or str(uuid4())
     )
     return reserve_drawing(db.reference("/", app=firebase_app), current_user, action)
+
+
+def get_robot_status() -> str | None:
+    """Read the robot status with Admin credentials for the public web UI."""
+    if firebase_app is None:
+        raise RuntimeError("Firebase no disponible")
+    status = db.reference("status", app=firebase_app).get()
+    return status if isinstance(status, str) else None

@@ -72,8 +72,10 @@ de Next.js.
 ## Coordinación Firebase
 
 `status` usa `idle`, `thinking`, `drawing`, `error` y `offline`; la web también
-interpreta el estado heredado `painting` como ocupado. El botón se suscribe a
-`status` y `.info/connected` y solo permite enviar cuando el robot está libre.
+interpreta el estado heredado `painting` como ocupado. `GET /robot/status`
+consulta `status` con credenciales Admin del servidor; así
+el navegador no necesita permiso de lectura en Firebase. La web actualiza el
+estado cada dos segundos y solo permite enviar cuando el robot está libre.
 
 Una transacción en la raíz verifica `idle` y publica `thinking`, `current_user`
 y `robot_action` conjuntamente. La orden contiene `type=draw_caricature`,
