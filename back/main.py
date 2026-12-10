@@ -118,15 +118,6 @@ async def submit_number(payload: NumericUserRequest) -> dict:
         raise service_error(error) from error
 
 
-@app.get("/robot/status")
-async def robot_status(response: Response) -> dict:
-    response.headers["Cache-Control"] = "no-store"
-    try:
-        return {"status": await asyncio.to_thread(robot_service.get_robot_status)}
-    except Exception as error:
-        raise service_error(error) from error
-
-
 def require_robot_key(authorization: str | None = Header(default=None)) -> None:
     if not ROBOT_API_KEY:
         raise HTTPException(503, "API del robot no configurada")
